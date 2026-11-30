@@ -4,7 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Modal } from "@/components/ui/modal";
-import { PAGE_HEIGHT, PAGE_WIDTH, previewScale, scaledPageBox } from "@/lib/template-preview.mjs";
+import { PAGE_WIDTH, previewScale, previewViewHeight, scaledPageBox, withScreenMargins } from "@/lib/template-preview.mjs";
 
 // The full, readable view of a CV/cover template, opened from clicking a card's
 // thumbnail (Gap 1, AGEN-258). It reuses the same /api/templates/preview HTML the
@@ -32,6 +32,7 @@ export function TemplatePreviewModal({ kind, name, displayName, isDefault, busy,
   const [html, setHtml] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [availWidth, setAvailWidth] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -42,7 +43,7 @@ export function TemplatePreviewModal({ kind, name, displayName, isDefault, busy,
         if (!r.ok) throw new Error(String(r.status));
         return r.text();
       })
-      .then((h) => live && setHtml(h))
+      .then((h) => live && setHtml(withScreenMargins(h)))
       .catch(() => live && setFailed(true));
     return () => {
       live = false;
@@ -59,11 +60,19 @@ export function TemplatePreviewModal({ kind, name, displayName, isDefault, busy,
       if (entry) setAvailWidth(entry.contentRect.width);
     });
     ro.observe(el);
-    return () => ro.disconnect();
+    const onResize = () => setViewportHeight(window.innerHeight);
+    onResize();
+    window.addEventListener("resize", onResize);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
 
   const scale = previewScale(availWidth);
   const box = scaledPageBox(scale);
+  // The page scrolls inside the frame, so a CV longer than one page is not cut.
+  const fit = previewViewHeight(viewportHeight, scale);
 
   return (
     <Modal isOpen onClose={onClose} labelledBy={headingId} initialFocusRef={closeRef} panelClassName="max-w-[880px] p-0">
@@ -107,19 +116,18 @@ export function TemplatePreviewModal({ kind, name, displayName, isDefault, busy,
         ) : html === null ? (
           <Loader2 className="my-12 size-5 animate-spin text-muted" aria-label="Loading preview" />
         ) : (
-          <div className="shrink-0 overflow-hidden rounded-md bg-white shadow-sm" style={{ width: box.width, height: box.height }}>
+          <div className="shrink-0 overflow-hidden rounded-md bg-white shadow-sm" style={{ width: box.width, height: fit.view }}>
             <iframe
               title={`${displayName} preview`}
               srcDoc={html}
               sandbox=""
-              tabIndex={-1}
+              tabIndex={0}
               style={{
                 width: PAGE_WIDTH,
-                height: PAGE_HEIGHT,
+                height: fit.frame,
                 border: 0,
                 transform: `scale(${scale})`,
                 transformOrigin: "top left",
-                pointerEvents: "none",
               }}
             />
           </div>

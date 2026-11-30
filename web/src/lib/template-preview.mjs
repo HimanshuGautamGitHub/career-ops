@@ -40,3 +40,46 @@ export function scaledPageBox(scale, page = {}) {
   const h = page.height ?? PAGE_HEIGHT;
   return { width: Math.round(w * scale), height: Math.round(h * scale) };
 }
+
+// Templates set their page margin only through `@page`, which a browser applies
+// when printing, not on screen. Without this the preview shows the text running
+// to the paper's edge, which no rendered PDF does. Preview-only: the style is
+// added to the copy handed to the preview frame, never to the template.
+export const SCREEN_MARGIN_STYLE =
+  "<style>@media screen{html{box-sizing:border-box;padding:var(--page-margin,0.6in)}}</style>";
+
+/**
+ * @param {string} html a filled template page
+ * @returns {string} the same page with on-screen margins matching the print margin
+ */
+export function withScreenMargins(html) {
+  const text = String(html ?? "");
+  if (!text || text.includes(SCREEN_MARGIN_STYLE)) return text;
+  const headEnd = text.search(/<\/head\s*>/i);
+  if (headEnd < 0) return `${SCREEN_MARGIN_STYLE}${text}`;
+  return `${text.slice(0, headEnd)}${SCREEN_MARGIN_STYLE}${text.slice(headEnd)}`;
+}
+
+// Space the modal spends on things other than the page: its 90vh cap leaves 10%
+// of the viewport, and the header plus the body padding take about 100px.
+export const MODAL_HEIGHT_SHARE = 0.9;
+export const MODAL_CHROME_PX = 100;
+export const PREVIEW_MIN_VIEW_HEIGHT = 320;
+
+/**
+ * Visible height of the full preview. A CV longer than one page used to be cut
+ * at PAGE_HEIGHT; the frame now scrolls inside a window this tall, so every
+ * line is reachable. Never taller than one scaled page, never shorter than
+ * PREVIEW_MIN_VIEW_HEIGHT, and one full page until the viewport is measured.
+ * @param {number} viewportHeight window.innerHeight in px
+ * @param {number} scale          from previewScale
+ * @returns {{view: number, frame: number}} view: px the wrapper shows; frame: px
+ *   height of the unscaled iframe that fills it
+ */
+export function previewViewHeight(viewportHeight, scale) {
+  const page = Math.round(PAGE_HEIGHT * scale);
+  if (!Number.isFinite(viewportHeight) || viewportHeight <= 0) return { view: page, frame: PAGE_HEIGHT };
+  const room = Math.floor(viewportHeight * MODAL_HEIGHT_SHARE) - MODAL_CHROME_PX;
+  const view = Math.min(page, Math.max(PREVIEW_MIN_VIEW_HEIGHT, room));
+  return { view, frame: Math.round(view / scale) };
+}

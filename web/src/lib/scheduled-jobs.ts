@@ -36,6 +36,9 @@ export type JobRunRole = {
   title: string;
   company?: string;
   url?: string;
+  // Set by the scheduled auto-evaluation (web/scripts/scheduled-auto-evaluate.mjs).
+  score?: number;
+  reason?: string;
 };
 
 export type JobRun = {
