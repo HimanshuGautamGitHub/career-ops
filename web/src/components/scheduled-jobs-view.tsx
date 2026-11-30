@@ -20,7 +20,7 @@ import { EMPTY_SCHEDULES_HINT, SCHEDULED_SCANS_INTRO } from "@/lib/schedule-labe
 import { CreateJobModal } from "./scheduled-scans/create-job-modal";
 import { EditJobModal } from "./scheduled-scans/edit-job-modal";
 import { JobCard } from "./scheduled-scans/job-card";
-import { RunHistoryDrawer } from "./scheduled-scans/run-history-drawer";
+import { RunHistoryPanel } from "./scheduled-scans/run-history-panel";
 import type { ScheduledJob, JobRun } from "@/lib/scheduled-jobs";
 import { instrumentSerif } from "@/lib/fonts";
 import { updateScheduledJobRequest } from "@/lib/scheduled-job-client.mjs";
@@ -345,10 +345,11 @@ export function ScheduledJobsView() {
         onUpdated={loadData}
       />
 
-      <RunHistoryDrawer
+      <RunHistoryPanel
         isOpen={historyDrawerOpen}
         onClose={() => setHistoryDrawerOpen(false)}
         runs={store.runs}
+        jobs={store.jobs}
       />
     </div>
   );
