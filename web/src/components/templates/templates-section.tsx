@@ -5,6 +5,7 @@ import { Check, Loader2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { TemplateEditor } from "@/components/templates/template-editor";
 import { TemplatePreviewModal } from "@/components/templates/template-preview-modal";
+import { withScreenMargins } from "@/lib/template-preview.mjs";
 import { editLocks, editingAfterReload, latestOnly, loadFailureView, pendingAfterReload, previewAfterReload, settleChoice } from "@/lib/templates-state.mjs";
 
 // The CV templates the core resolves, each shown filled with a fictional resume
@@ -325,7 +326,7 @@ function Thumb({ kind, name, title }: { kind: "cv" | "cover"; name: string; titl
         if (!r.ok) throw new Error(String(r.status));
         return r.text();
       })
-      .then((h) => live && setHtml(h))
+      .then((h) => live && setHtml(withScreenMargins(h)))
       .catch(() => live && setFailed(true));
     return () => {
       live = false;

@@ -45,12 +45,20 @@ test("the preview reuses the same /api/templates/preview content the thumbnail l
   assert.match(src, /srcDoc=\{html\}/);
 });
 
-test("the preview frame stays inert: sandboxed, unfocusable, and click-through", () => {
+test("the preview frame is sandboxed, and scrolls so a long CV is not cut off", () => {
   const frame = src.match(/<iframe\b[\s\S]*?\/>/);
   assert.ok(frame, "found the iframe");
+  // No script and no same-origin access: the template is user-editable markup.
   assert.match(frame[0], /sandbox=""/);
-  assert.match(frame[0], /tabIndex=\{-1\}/);
-  assert.match(frame[0], /pointerEvents:\s*"none"/);
+  // Reachable by keyboard and pointer, because the page scrolls inside the frame.
+  assert.match(frame[0], /tabIndex=\{0\}/);
+  assert.doesNotMatch(frame[0], /pointerEvents/);
+  assert.match(frame[0], /height: fit\.frame/);
+  assert.match(src, /const fit = previewViewHeight\(viewportHeight, scale\)/);
+});
+
+test("the preview gets on-screen margins before it reaches the frame", () => {
+  assert.match(src, /setHtml\(withScreenMargins\(h\)\)/);
 });
 
 test("loading and failure both have a visible, non-blank state", () => {
