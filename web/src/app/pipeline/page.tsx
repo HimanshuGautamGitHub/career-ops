@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { careerOpsRoot, pdfReadyReportNumbers, pipelineSummary, readTrackerShape, withCloseDates, type InboxJob } from "@/lib/career-ops";
+import { careerOpsRoot, pdfReadyReportNumbers, pipelineSummary, readTrackerShape, withAppliedDates, withCloseDates, type InboxJob } from "@/lib/career-ops";
 import { reportNumberFromCell } from "@/lib/apply/cv-selection.mjs";
 import { appliedCvReportSet } from "@/lib/apply/applied-cv-store.mjs";
 import { pendingInbox } from "@/lib/inbox-pending.mjs";
@@ -16,7 +16,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
   const { tab } = await searchParams;
   const onInbox = pipelineTab(tab) === "INBOX";
   const summary = pipelineSummary();
-  const applications = await withCloseDates(summary.applications);
+  const applications = await withAppliedDates(await withCloseDates(summary.applications));
   const { inbox } = summary;
   const pending = pendingInbox(inbox);
   const fitted = onInbox ? withInboxFit(pending) : null;
