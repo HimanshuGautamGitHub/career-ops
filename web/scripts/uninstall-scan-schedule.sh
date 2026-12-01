@@ -2,7 +2,8 @@
 # Remove the scheduled-scan worker. Keeps data/, the tick file, and the log.
 set -eu
 
-LABEL=io.career-ops.scheduled-scan
+# Fork hook: a candidate profile installs under its own label (web/scripts/candidate.mjs).
+LABEL=${CAREER_OPS_SCHEDULE_LABEL:-io.career-ops.scheduled-scan}
 MARKER='# career-ops recurring scan'
 
 OS=$(uname -s)

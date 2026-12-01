@@ -17,6 +17,9 @@ const nextConfig = {
   // Allow a throwaway build dir (e.g. BUILD_DIST=.next-prod) so a production
   // `next build` can run without clobbering a live `next dev` .next.
   ...(process.env.BUILD_DIST ? { distDir: process.env.BUILD_DIST } : {}),
+  // Fork hook: a candidate profile points Next at its own tsconfig so a second
+  // build dir does not rewrite the tracked one (web/scripts/candidate.mjs).
+  ...(process.env.CAREER_OPS_TSCONFIG ? { typescript: { tsconfigPath: process.env.CAREER_OPS_TSCONFIG } } : {}),
 };
 
 export default nextConfig;
