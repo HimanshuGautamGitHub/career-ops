@@ -19,6 +19,7 @@ import { pollLinkedInInbox } from "../../lib/linkedin-auto.mjs";
 import { getProfilePath } from "../src/lib/core/profile-path.mjs";
 import { scanFailureMessage } from "../src/lib/scheduled-scan-error.mjs";
 import { expandFiltersForScan } from "../src/lib/explore-expand.mjs";
+import { remoteRegionPolicy } from "../src/lib/explore-remote-region.mjs";
 import { pipelineSnapshot, scheduledScanExtraArgs, withAutoEvaluation } from "./scheduled-auto-evaluate.mjs";
 
 const CODE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -208,6 +209,10 @@ function writeJobPortals(root, job) {
     block_hard: Array.isArray(filters.blockHard) ? filters.blockHard : [],
     always_allow: Array.isArray(filters.alwaysAllow) ? filters.alwaysAllow : [],
   };
+  // Same rule as the Explorer's writeTempPortals: a regional remote choice is
+  // the job's own workplace policy.
+  const regionPolicy = remoteRegionPolicy(job.filters);
+  if (regionPolicy) base.location_filter.workplace_policy = regionPolicy;
 
   const tempDir = path.join(root, "data", "tmp");
   fs.mkdirSync(tempDir, { recursive: true });

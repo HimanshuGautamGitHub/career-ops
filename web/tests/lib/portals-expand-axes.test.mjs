@@ -59,10 +59,19 @@ const base = {
 
 test("writeTempPortals folds roleType keywords into title_filter.positive", () => {
   const yaml = writtenPortals({ ...base, roleType: ["senior", "lead"] });
+  // Each role keyword is paired with each level keyword as an AND-group, so the
+  // level narrows the search. Neither stands alone as an entry of its own.
   assert.match(yaml, /positive:/);
-  assert.match(yaml, /"engineer"/);
-  assert.match(yaml, /"senior"/);
-  assert.match(yaml, /"lead"/);
+  assert.match(yaml, /"engineer \+ senior"/);
+  assert.match(yaml, /"engineer \+ lead"/);
+  assert.doesNotMatch(yaml, /"engineer"|"senior"|"lead"/);
+});
+
+test("writeTempPortals writes a workplace policy for a regional remote setup", () => {
+  const yaml = writtenPortals({ ...base, allow: [], workSetup: ["remote-india"] });
+  assert.match(yaml, /workplace_policy: \{.*"remote_countries":\["IN"\]/);
+  assert.match(yaml, /"India"/);
+  assert.doesNotMatch(writtenPortals({ ...base, workSetup: ["remote"] }), /workplace_policy/);
 });
 
 test("writeTempPortals folds workSetup onto location_filter.allow", () => {

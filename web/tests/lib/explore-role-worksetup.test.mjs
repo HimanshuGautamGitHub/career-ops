@@ -51,12 +51,12 @@ test("parseExplorePatch leaves the fields alone when the patch omits them (backw
 
 test("ROLE_TYPES / WORK_SETUPS expose the full enum", () => {
   assert.equal(ROLE_TYPES.length, 11);
-  assert.deepEqual(WORK_SETUPS, ["remote", "hybrid", "onsite"]);
+  assert.deepEqual(WORK_SETUPS, ["remote", "remote-india", "remote-europe", "hybrid", "onsite"]);
 });
 
-test("expandFiltersForScan appends roleType keywords to positive, additively", () => {
+test("expandFiltersForScan pairs each role keyword with each roleType keyword", () => {
   const out = expandFiltersForScan({ ...DEFAULT_FILTERS, positive: ["engineer"], roleType: ["senior", "lead"] });
-  assert.deepEqual(out.positive, ["engineer", "senior", "lead"]);
+  assert.deepEqual(out.positive, ["engineer + senior", "engineer + lead"]);
 });
 
 test("expandFiltersForScan maps remote/hybrid onto the allow list, onsite is a no-op", () => {

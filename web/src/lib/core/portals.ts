@@ -8,6 +8,7 @@ import { DEFAULT_FILTERS, WORK_SETUPS, cleanChips, expandFiltersForScan, type Ex
 import { profileTargetKeywords } from "@/lib/profile-keywords.mjs";
 import { getProfilePath } from "@/lib/core/profile-path.mjs";
 import { workplacePolicyConfig } from "./workplace-policy.mjs";
+import { remoteRegionPolicy } from "@/lib/explore-remote-region.mjs";
 
 /**
  * ACL for portals.yml — the core's scan-filter config (a CONTRACT entry-point,
@@ -51,7 +52,8 @@ export function writeTempPortals(f: FilterLists & Partial<Pick<ExploreFilters, "
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
-  fs.writeFileSync(file, serializePortals(expanded, policy), "utf8");
+  // A regional remote choice ("Remote (India)") is this search's own policy.
+  fs.writeFileSync(file, serializePortals(expanded, remoteRegionPolicy(f) ?? policy), "utf8");
   return file;
 }
 
