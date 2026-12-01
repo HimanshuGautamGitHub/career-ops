@@ -1,5 +1,6 @@
 import { careerOpsRoot } from "@/lib/career-ops";
 import { resolveCodeRoot } from "@/lib/core/code-root.mjs";
+import { readOwnCvPayload } from "@/lib/template-own-cv.mjs";
 import { parseKind, assertSelectableTemplate, renderTemplatePreview, userTemplatesDir, withPreviewCsp } from "@/lib/template-gallery.mjs";
 
 export const runtime = "nodejs";
@@ -20,7 +21,10 @@ export async function GET(req: Request) {
     return Response.json({ error: e instanceof Error ? e.message : "unknown template" }, { status: 404 });
   }
   try {
-    return new Response(withPreviewCsp(await renderTemplatePreview(root, name, kind, { userDir })), {
+    // Fork addition: ?source=mine fills a CV template from the user's own cv.md,
+    // falling back to the sample when it cannot be read into a payload.
+    const cvPayload = kind === "cv" && params.get("source") === "mine" ? readOwnCvPayload(careerOpsRoot()) : null;
+    return new Response(withPreviewCsp(await renderTemplatePreview(root, name, kind, { userDir, cvPayload })), {
       headers: {
         "content-type": "text/html; charset=utf-8",
         // A template is user-editable markup. The sandbox keeps any script in it

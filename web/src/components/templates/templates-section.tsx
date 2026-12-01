@@ -6,6 +6,8 @@ import { cn } from "@/lib/cn";
 import { TemplateEditor } from "@/components/templates/template-editor";
 import { TemplatePreviewModal } from "@/components/templates/template-preview-modal";
 import { withScreenMargins } from "@/lib/template-preview.mjs";
+import { PreviewSourceToggle, usePreviewSource, type PreviewSource } from "@/components/templates/preview-source";
+import { previewSourceQuery } from "@/lib/template-own-cv-query.mjs";
 import { editLocks, editingAfterReload, latestOnly, loadFailureView, pendingAfterReload, previewAfterReload, settleChoice } from "@/lib/templates-state.mjs";
 
 // The CV templates the core resolves, each shown filled with a fictional resume
@@ -29,6 +31,7 @@ const COPY = {
 
 export function TemplatesSection({ kind = "cv" }: { kind?: "cv" | "cover" }) {
   const copy = COPY[kind];
+  const previewSource = usePreviewSource(kind);
   const [templates, setTemplates] = useState<Template[] | null>(null);
   // false: fine. "replace": the error stands in for the list. "alongside": the
   // list is current, so it stays and the error sits beside it.
@@ -142,7 +145,8 @@ export function TemplatesSection({ kind = "cv" }: { kind?: "cv" | "cover" }) {
       <h2 id={copy.id} className="text-base font-semibold">
         {copy.title}
       </h2>
-      <p className="mt-1 text-sm text-muted">{copy.note}</p>
+      <p className="mt-1 text-sm text-muted">{previewSource.source === "mine" ? "Previews use your own CV. The default is used for new CVs." : copy.note}</p>
+      <PreviewSourceToggle state={previewSource} />
       <p id={`${copy.id}-hint`} className="sr-only">
         {NAME_HINT}
       </p>
@@ -166,7 +170,7 @@ export function TemplatesSection({ kind = "cv" }: { kind?: "cv" | "cover" }) {
                 onClick={() => setPreviewing(t.name)}
                 className="block rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-text"
               >
-                <Thumb key={`${t.name}-${rev}`} kind={kind} name={t.name} title={`${t.displayName} preview`} />
+                <Thumb key={`${t.name}-${rev}-${previewSource.source}`} kind={kind} name={t.name} title={`${t.displayName} preview`} source={previewSource.source} />
               </button>
               <div className="mt-2 flex items-center justify-between gap-2">
                 <span className="truncate text-sm font-medium">{t.displayName}</span>
@@ -286,7 +290,8 @@ export function TemplatesSection({ kind = "cv" }: { kind?: "cv" | "cover" }) {
         if (!t) return null;
         return (
           <TemplatePreviewModal
-            key={`${t.name}-${rev}`}
+            key={`${t.name}-${rev}-${previewSource.source}`}
+            source={previewSource.source}
             kind={kind}
             name={t.name}
             displayName={t.displayName}
@@ -304,7 +309,7 @@ export function TemplatesSection({ kind = "cv" }: { kind?: "cv" | "cover" }) {
 // One template filled with the sample resume. The page is fetched and handed to
 // the frame as srcDoc (as the CV Studio preview does) rather than loaded by URL,
 // and only once the card scrolls into view, since each preview is a render.
-function Thumb({ kind, name, title }: { kind: "cv" | "cover"; name: string; title: string }) {
+function Thumb({ kind, name, title, source }: { kind: "cv" | "cover"; name: string; title: string; source?: PreviewSource }) {
   const box = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [html, setHtml] = useState<string | null>(null);
@@ -321,7 +326,7 @@ function Thumb({ kind, name, title }: { kind: "cv" | "cover"; name: string; titl
   useEffect(() => {
     if (!visible) return;
     let live = true;
-    fetch(`/api/templates/preview?kind=${kind}&name=${encodeURIComponent(name)}`)
+    fetch(`/api/templates/preview?kind=${kind}&name=${encodeURIComponent(name)}${previewSourceQuery(source)}`)
       .then((r) => {
         if (!r.ok) throw new Error(String(r.status));
         return r.text();
@@ -331,7 +336,7 @@ function Thumb({ kind, name, title }: { kind: "cv" | "cover"; name: string; titl
     return () => {
       live = false;
     };
-  }, [visible, kind, name]);
+  }, [visible, kind, name, source]);
 
   return (
     <div

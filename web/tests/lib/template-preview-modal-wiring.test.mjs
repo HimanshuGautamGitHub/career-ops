@@ -41,7 +41,8 @@ test("the scale is computed by previewScale, not hard-coded", () => {
 });
 
 test("the preview reuses the same /api/templates/preview content the thumbnail loads", () => {
-  assert.match(src, /fetch\(`\/api\/templates\/preview\?kind=\$\{kind\}&name=\$\{encodeURIComponent\(name\)\}`\)/);
+  // Same endpoint; the optional suffix asks for the candidate's own CV.
+  assert.match(src, /fetch\(`\/api\/templates\/preview\?kind=\$\{kind\}&name=\$\{encodeURIComponent\(name\)\}\$\{previewSourceQuery\(source\)\}`\)/);
   assert.match(src, /srcDoc=\{html\}/);
 });
 

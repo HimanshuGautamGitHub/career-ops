@@ -135,10 +135,10 @@ export const profileWithCvTemplate = (source, name) => profileWithTemplate(sourc
  * @param {string} codeRoot
  * @param {string} name
  * @param {"cv"|"cover"} [kind]
- * @param {{userDir?: string}} [opts]
+ * @param {{userDir?: string, cvPayload?: object | null}} [opts] cvPayload: fill a CV template with this instead of the sample
  * @returns {Promise<string>}
  */
-export async function renderTemplatePreview(codeRoot, name, kind = "cv", { userDir } = {}) {
+export async function renderTemplatePreview(codeRoot, name, kind = "cv", { userDir, cvPayload } = {}) {
   const templatePath = await assertSelectableTemplate(codeRoot, name, kind, { userDir });
   if (kind === "cover") {
     const mod = await import(/* webpackIgnore: true */ pathToFileURL(path.join(codeRoot, "generate-cover-letter.mjs")).href);
@@ -148,7 +148,7 @@ export async function renderTemplatePreview(codeRoot, name, kind = "cv", { userD
   try {
     const input = path.join(dir, "payload.json");
     const output = path.join(dir, "preview.html");
-    await fs.writeFile(input, JSON.stringify(SAMPLE_CV_PAYLOAD));
+    await fs.writeFile(input, JSON.stringify(cvPayload ?? SAMPLE_CV_PAYLOAD));
     await new Promise((resolve, reject) => {
       execFile(
         process.execPath,

@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Modal } from "@/components/ui/modal";
+import { previewSourceQuery } from "@/lib/template-own-cv-query.mjs";
 import { PAGE_WIDTH, previewScale, previewViewHeight, scaledPageBox, withScreenMargins } from "@/lib/template-preview.mjs";
 
 // The full, readable view of a CV/cover template, opened from clicking a card's
@@ -14,6 +15,8 @@ import { PAGE_WIDTH, previewScale, previewViewHeight, scaledPageBox, withScreenM
 // primary action the spec allows here — "Make default".
 
 type Props = {
+  // "mine" fills a CV template from the user's cv.md; otherwise the sample.
+  source?: "mine" | "sample";
   kind: "cv" | "cover";
   name: string;
   displayName: string;
@@ -25,7 +28,7 @@ type Props = {
   onClose: () => void;
 };
 
-export function TemplatePreviewModal({ kind, name, displayName, isDefault, busy, onChoose, onClose }: Props) {
+export function TemplatePreviewModal({ source, kind, name, displayName, isDefault, busy, onChoose, onClose }: Props) {
   const headingId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -38,7 +41,7 @@ export function TemplatePreviewModal({ kind, name, displayName, isDefault, busy,
     let live = true;
     setHtml(null);
     setFailed(false);
-    fetch(`/api/templates/preview?kind=${kind}&name=${encodeURIComponent(name)}`)
+    fetch(`/api/templates/preview?kind=${kind}&name=${encodeURIComponent(name)}${previewSourceQuery(source)}`)
       .then((r) => {
         if (!r.ok) throw new Error(String(r.status));
         return r.text();
@@ -48,7 +51,7 @@ export function TemplatePreviewModal({ kind, name, displayName, isDefault, busy,
     return () => {
       live = false;
     };
-  }, [kind, name]);
+  }, [kind, name, source]);
 
   // Measure the space the page may occupy and keep it current as the viewport
   // changes, so the scale fits the width without ever scrolling the modal sideways.
