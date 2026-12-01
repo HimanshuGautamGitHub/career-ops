@@ -25,6 +25,67 @@ const BATCH_SIZE = 10;
 const CV_EXCERPT_CHARS = 2_000;
 const MAX_BUFFER_BYTES = 10 * 1024 * 1024;
 
+/**
+ * Extra scanner arguments for a scheduled sweep. The full scan caps how many
+ * companies it reads per job board, and without --shuffle the cap always takes
+ * the same alphabetical prefix, so every run re-read the same few hundred
+ * companies (those starting with digits and "A") and never reached the rest.
+ * The Explore page already asks for a shuffled sample (web/src/lib/core/
+ * scan-args.mjs); this gives scheduled runs the same behavior.
+ * @param {{ script: string, args: string[] }} command from buildScanCommand
+ * @returns {string[]}
+ */
+export function scheduledScanExtraArgs(command) {
+  if (command.script !== "scan-ats-full.mjs" || command.args.includes("--shuffle")) return [];
+  return ["--shuffle"];
+}
+
+const MAX_NEW_ROLES = 50;
+
+function pendingPipelineRows(root) {
+  let text = "";
+  try {
+    text = fs.readFileSync(path.join(root, "data", "pipeline.md"), "utf8");
+  } catch {
+    return [];
+  }
+  const rows = [];
+  for (const line of text.split("\n")) {
+    if (!line.startsWith("- [ ] ")) continue;
+    const cells = line.slice(6).split("|").map((cell) => cell.trim());
+    if (cells[0]) rows.push({ url: cells[0], company: cells[1] ?? "", title: cells[2] ?? "" });
+  }
+  return rows;
+}
+
+/**
+ * The inbox URLs present before a scan starts. The portals engine prints only a
+ * count, not which roles it added, so the roles of such a run are the pending
+ * rows that were not here before it.
+ * @param {string} root
+ * @returns {Set<string>}
+ */
+export function pipelineSnapshot(root) {
+  return new Set(pendingPipelineRows(root).map((row) => row.url));
+}
+
+/**
+ * @param {string} root
+ * @param {Set<string>} before from pipelineSnapshot, taken before the scan
+ * @returns {{ title: string, company?: string, url: string }[]}
+ */
+export function rolesAddedSince(root, before) {
+  const added = [];
+  const seen = new Set();
+  for (const row of pendingPipelineRows(root)) {
+    if (before.has(row.url) || seen.has(row.url) || !row.title) continue;
+    seen.add(row.url);
+    added.push({ title: row.title, ...(row.company ? { company: row.company } : {}), url: row.url });
+    if (added.length >= MAX_NEW_ROLES) break;
+  }
+  return added;
+}
+
 export function autoEvaluationEnabled(env = process.env) {
   const flag = String(env.CAREER_OPS_SCHEDULED_AUTO_EVAL ?? "").trim().toLowerCase();
   return flag !== "0" && flag !== "false" && flag !== "off";
@@ -210,6 +271,11 @@ async function scoreRoles(root, roles, deps) {
  */
 export async function withAutoEvaluation(root, _job, result, deps = {}) {
   if (!result || result.state !== "success") return result;
+  // A run that names no roles (the portals engine) gets them from the inbox diff.
+  if ((!Array.isArray(result.roles) || result.roles.length === 0) && deps.before instanceof Set && result.rolesFound > 0) {
+    const added = rolesAddedSince(root, deps.before);
+    if (added.length) return withAutoEvaluation(root, _job, { ...result, roles: added }, { ...deps, before: undefined });
+  }
   if (!Array.isArray(result.roles) || result.roles.length === 0) return result;
   if (!autoEvaluationEnabled(deps.env ?? process.env)) return result;
 

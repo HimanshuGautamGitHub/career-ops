@@ -11,6 +11,9 @@ import {
   evaluationSummary,
   withAutoEvaluation,
   withCliSearchPath,
+  scheduledScanExtraArgs,
+  pipelineSnapshot,
+  rolesAddedSince,
 } from "../../scripts/scheduled-auto-evaluate.mjs";
 import { formatRunRoles, countRunMatches } from "../../src/lib/scheduled-run-roles.mjs";
 
@@ -175,4 +178,41 @@ test("withCliSearchPath appends install dirs after the existing PATH without dup
   const result = withCliSearchPath("/usr/bin:/opt/homebrew/bin", { home: "/Users/x", nodeDir: "/opt/node/bin" });
   assert.deepEqual(result.split(":"), ["/usr/bin", "/opt/homebrew/bin", "/opt/node/bin", "/usr/local/bin", "/Users/x/.local/bin", "/Users/x/.npm-global/bin"]);
   assert.equal(withCliSearchPath("", { home: "/Users/x", nodeDir: "/n" }).split(":")[0], "/n");
+});
+
+test("scheduled full scans ask for a shuffled company sample; portal scans do not", () => {
+  assert.deepEqual(scheduledScanExtraArgs({ script: "scan-ats-full.mjs", args: ["--since", "7", "--limit", "150"] }), ["--shuffle"]);
+  assert.deepEqual(scheduledScanExtraArgs({ script: "scan-ats-full.mjs", args: ["--shuffle"] }), []);
+  assert.deepEqual(scheduledScanExtraArgs({ script: "scan.mjs", args: ["--since", "7", "--quiet"] }), []);
+});
+
+test("a portals run that names no roles is evaluated from the rows it added to the inbox", async () => {
+  const root = tempRoot();
+  const before = pipelineSnapshot(root);
+  assert.equal(before.size, 2);
+  fs.appendFileSync(
+    path.join(root, "data", "pipeline.md"),
+    "- [ ] https://jobs.example/new/9 | Bosch | Talent Management Lead | Bengaluru\n- [x] https://jobs.example/done/1 | X | Done | Y\n",
+  );
+  assert.deepEqual(rolesAddedSince(root, before), [{ title: "Talent Management Lead", company: "Bosch", url: "https://jobs.example/new/9" }]);
+
+  const portalsResult = { state: "success", attempt: 1, rolesFound: 1, roles: [], durationMs: 5, message: "Scan finished with 1 matching role." };
+  const result = await withAutoEvaluation(root, { engine: "portals" }, portalsResult, {
+    env: {},
+    before,
+    cli: { bin: "fake", args: (prompt) => [prompt] },
+    callCli: () => '[{"id":0,"score":4.4,"reason":"Target role"}]',
+  });
+  assert.equal(result.roles.length, 1);
+  assert.equal(result.roles[0].score, 4.4);
+  assert.match(result.message, /Evaluated 1 of 1: 1 match/);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("without new inbox rows a count-only run is left as it was", async () => {
+  const root = tempRoot();
+  const portalsResult = { state: "success", attempt: 1, rolesFound: 2, roles: [], durationMs: 5, message: "Scan finished with 2 matching roles." };
+  const result = await withAutoEvaluation(root, {}, portalsResult, { env: {}, before: pipelineSnapshot(root), cli: null });
+  assert.equal(result, portalsResult);
+  fs.rmSync(root, { recursive: true, force: true });
 });

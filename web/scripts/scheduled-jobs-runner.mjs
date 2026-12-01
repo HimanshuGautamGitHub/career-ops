@@ -19,7 +19,7 @@ import { pollLinkedInInbox } from "../../lib/linkedin-auto.mjs";
 import { getProfilePath } from "../src/lib/core/profile-path.mjs";
 import { scanFailureMessage } from "../src/lib/scheduled-scan-error.mjs";
 import { expandFiltersForScan } from "../src/lib/explore-expand.mjs";
-import { withAutoEvaluation } from "./scheduled-auto-evaluate.mjs";
+import { pipelineSnapshot, scheduledScanExtraArgs, withAutoEvaluation } from "./scheduled-auto-evaluate.mjs";
 
 const CODE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const MAX_RUNS = 100;
@@ -322,7 +322,7 @@ export function executeJob(root, job, options = {}) {
     try {
       tempPortals = writeJobPortals(root, job);
       const command = buildScanCommand(job);
-      const args = [...command.args];
+      const args = [...command.args, ...scheduledScanExtraArgs(command)];
       if (command.script === "scan-ats-full.mjs" && hasResumableCheckpointShape(root)) args.push("--resume-if-compatible");
       const scanRunId = `${startedAt}-${attempt}-${randomUUID()}`;
       const result = spawnFn(
@@ -509,7 +509,8 @@ async function main() {
 
       if (!claim) return { status: "idle" };
 
-      const result = await withAutoEvaluation(root, claim.job, executeJob(root, claim.job));
+      const before = pipelineSnapshot(root);
+      const result = await withAutoEvaluation(root, claim.job, executeJob(root, claim.job), { before });
       await recordCompletion(storePath, claim, result);
       if (result.state === "failed") throw new Error(result.message);
       return { status: "success", jobId: claim.job.id, ...result };
