@@ -10,7 +10,8 @@ import { scheduledRunnerResourcePath, scheduledStorePath } from "./scheduled-run
 
 const execFileAsync = promisify(execFile);
 const TASK_NAME = "career-ops recurring scan";
-const LAUNCHD_LABEL = "io.career-ops.scheduled-scan";
+// Fork hook: a candidate profile runs under its own label (web/scripts/candidate.mjs).
+const LAUNCHD_LABEL = process.env.CAREER_OPS_SCHEDULE_LABEL?.trim() || "io.career-ops.scheduled-scan";
 
 export type SchedulerStatus = {
   platform: NodeJS.Platform;

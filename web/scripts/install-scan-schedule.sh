@@ -3,7 +3,8 @@
 # macOS: launchd LaunchAgent. Linux: one marked crontab line.
 set -eu
 
-LABEL=io.career-ops.scheduled-scan
+# Fork hook: a candidate profile installs under its own label (web/scripts/candidate.mjs).
+LABEL=${CAREER_OPS_SCHEDULE_LABEL:-io.career-ops.scheduled-scan}
 MARKER='# career-ops recurring scan'
 
 if [ "$(id -u)" -eq 0 ]; then
