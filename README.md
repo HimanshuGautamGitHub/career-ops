@@ -503,6 +503,42 @@ Once resolved, all user files are resolved and written relative to that folder, 
 The Go dashboard TUI, Node.js scripts, and AI agent modes all automatically respect this resolution hierarchy.
 
 
+## More Than One Candidate (fork addition)
+
+Two people can share this checkout with fully separate data. Each candidate gets a profile: an ordinary data root in `~/career-ops-profiles/<name>/`, with its own web port and its own scheduled-scan job. The checkout's existing data is the `default` profile (port 3000) and is never moved or changed. Run these from the checkout root.
+
+1. Create the profile (assigns the next free port, starting at 3001, and copies the onboarding templates):
+
+   ```bash
+   node web/scripts/candidate.mjs create himanshu
+   ```
+
+2. Start the web app for it and finish onboarding in the browser at the port it prints:
+
+   ```bash
+   node web/scripts/candidate.mjs web himanshu
+   ```
+
+3. Install that profile's scheduled scans (macOS only; it sits beside any other profile's schedule):
+
+   ```bash
+   node web/scripts/candidate.mjs schedule himanshu install
+   ```
+
+4. See every profile, its folder, port and schedule:
+
+   ```bash
+   node web/scripts/candidate.mjs list
+   ```
+
+To use an agent CLI or a core script as that candidate, point the shell at the profile first, then run it from the checkout:
+
+```bash
+eval "$(node web/scripts/candidate.mjs env himanshu)"
+```
+
+The default profile still starts the usual way (`cd web && npm run dev`), or with `node web/scripts/candidate.mjs web default`. There is no in-app switcher: use one browser tab per port. Design and limits: [docs/MULTI_CANDIDATE.md](docs/MULTI_CANDIDATE.md).
+
 ## Tech Stack
 
 ![Claude Code](https://img.shields.io/badge/Claude_Code-000?style=flat&logo=anthropic&logoColor=white)
