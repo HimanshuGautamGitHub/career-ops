@@ -19,6 +19,7 @@ import { AiSearchBox } from "./ai-search-box";
 import { ResultsList, type EnrichedOffer } from "./results-list";
 import { useExplore } from "./explore-provider";
 import { ScheduleJobAction } from "./schedule-job-action";
+import { SaveFiltersAction } from "./save-filters-action";
 
 // Same shape as core normalizeTextKey(s, " ") — never [^a-z0-9] (#2666).
 const norm = (s: string) => normalizeTextKey(s, " ");
@@ -275,6 +276,7 @@ function DiscoverBar({ canDiscover, onDiscover, label, filters }: { canDiscover:
         <Compass className="size-4" /> {label}
       </button>
       {filters.preset !== CHINA_PRESET && <ScheduleJobAction filters={filters} />}
+      <SaveFiltersAction filters={filters} />
       <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
         <span className="size-1.5 rounded-full bg-emerald-500" />
         Evaluating a role later costs tokens. Discovering never does.

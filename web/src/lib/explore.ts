@@ -59,12 +59,14 @@ export const ROLE_TYPE_KEYWORDS: Record<RoleType, string[]> = ROLE_TYPE_KEYWORDS
  *  ["remote", "hybrid"]. Maps onto the location allow list only — the
  *  full-fidelity workplace_policy object stays under the user's control in
  *  portals.yml (see AGEN-249 shared-contracts doc). */
-export type WorkSetup = "remote" | "hybrid" | "onsite";
+export type RemoteRegionSetup = "remote-india" | "remote-europe";
+export type WorkSetup = "remote" | RemoteRegionSetup | "hybrid" | "onsite";
 
-export const WORK_SETUPS: WorkSetup[] = ["remote", "hybrid", "onsite"];
+export const WORK_SETUPS: WorkSetup[] = ["remote", ...(REMOTE_REGION_SETUPS as RemoteRegionSetup[]), "hybrid", "onsite"];
 
 export const WORK_SETUP_LABEL: Record<WorkSetup, string> = {
   remote: "Remote (anywhere)",
+  ...REMOTE_REGION_LABEL,
   hybrid: "Hybrid",
   onsite: "In-office",
 };
@@ -183,6 +185,7 @@ export type ScanEvent =
 // with the test suite without a TypeScript runner. Import for internal use
 // and re-export for external consumers (filter-builder.tsx, etc.).
 import { cleanChips } from "./clean-chips.mjs";
+import { REMOTE_REGION_LABEL, REMOTE_REGION_SETUPS } from "./explore-remote-region.mjs";
 import { joinChipParam, splitChipParam } from "./chip-text.mjs";
 export { cleanChips };
 
@@ -257,10 +260,9 @@ function cleanEnumList<T extends string>(v: unknown, allowed: readonly T[]): T[]
 }
 
 /** Fold the coarse roleType/workSetup axes into the scanner's keyword/location
- *  lists (AGEN-249 contract). roleType APPENDS seniority keywords to positive;
- *  workSetup APPENDS allow-list entries. Both are additive — the user's explicit
- *  chips always survive — idempotent, and case-insensitively de-duped via
- *  cleanChips. Returns a new object; the input is never mutated. */
+ *  lists (AGEN-249 contract). roleType pairs each role keyword with each
+ *  seniority keyword, so a title must carry both; workSetup APPENDS allow-list
+ *  entries. Idempotent. Returns a new object; the input is never mutated. */
 export const expandFiltersForScan: (f: ExploreFilters) => ExploreFilters = expandFiltersForScanJs;
 
 /** URL <-> filters codec (so a search is shareable/restorable). */

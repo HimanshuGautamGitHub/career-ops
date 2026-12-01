@@ -54,9 +54,8 @@ test("scheduled overlay folds roleType into title_filter.positive and workSetup 
     roleType: ["senior"],
     workSetup: ["remote"],
   });
-  // roleType APPENDS seniority keywords; the user's explicit "engineer" survives.
-  assert.ok(overlay.title_filter.positive.includes("engineer"), "keeps explicit keyword");
-  assert.ok(overlay.title_filter.positive.includes("senior"), "folds senior keyword");
+  // roleType NARROWS: the role keyword is paired with the seniority keyword.
+  assert.deepEqual(overlay.title_filter.positive, ["engineer + senior"]);
   // workSetup APPENDS allow-list entries.
   assert.ok(overlay.location_filter.allow.includes("Remote"), "folds Remote allow entry");
   assert.ok(overlay.location_filter.allow.includes("Worldwide"), "folds Worldwide allow entry");
@@ -75,17 +74,21 @@ test("scheduled overlay folds multiple axes and de-dupes against explicit chips"
     roleType: ["senior", "staff"],
     workSetup: ["remote", "hybrid"],
   });
-  // "senior" already present, so the fold must not duplicate it.
-  assert.equal(
-    overlay.title_filter.positive.filter((t) => t === "senior").length,
-    1,
-    "no duplicate senior",
-  );
-  assert.ok(overlay.title_filter.positive.includes("staff"), "folds staff keyword");
+  // The role keyword already names a chosen level, so it is kept as written.
+  assert.deepEqual(overlay.title_filter.positive, ["senior"]);
   assert.equal(
     overlay.location_filter.allow.filter((l) => l === "Remote").length,
     1,
     "no duplicate Remote",
   );
   assert.ok(overlay.location_filter.allow.includes("Hybrid"), "folds Hybrid allow entry");
+});
+
+test("scheduled overlay writes the same workplace policy as the Explorer for a regional remote setup", async () => {
+  const { remoteRegionPolicy } = await import("../../src/lib/explore-remote-region.mjs");
+  const filters = { positive: ["engineer"], allow: [], workSetup: ["remote-india"] };
+  const overlay = overlayFor(filters);
+  assert.deepEqual(overlay.location_filter.workplace_policy, remoteRegionPolicy(filters));
+  assert.ok(overlay.location_filter.allow.includes("India"));
+  assert.equal(overlayFor({ positive: ["engineer"], allow: [], workSetup: ["remote"] }).location_filter.workplace_policy, undefined);
 });

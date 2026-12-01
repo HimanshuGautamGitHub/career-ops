@@ -7,6 +7,8 @@
 // the two scan paths drift.
 
 import { cleanChips } from "./clean-chips.mjs";
+import { foldRoleLevels } from "./explore-role-level.mjs";
+import { REMOTE_REGION_ALLOW } from "./explore-remote-region.mjs";
 
 /** Keywords a RoleType injects into title_filter.positive. The value itself is
  *  the default; multi-word / ambiguous families get hand-picked substrings. */
@@ -29,15 +31,18 @@ export const ROLE_TYPE_KEYWORDS = {
  *  governs it. */
 export const WORK_SETUP_ALLOW = {
   remote: ["Remote", "Worldwide"],
+  ...REMOTE_REGION_ALLOW,
   hybrid: ["Hybrid"],
   onsite: [],
 };
 
 /** Fold the coarse roleType/workSetup axes into the scanner's keyword/location
- *  lists (AGEN-249 contract). roleType APPENDS seniority keywords to positive;
- *  workSetup APPENDS allow-list entries. Both are additive — the user's explicit
- *  chips always survive — idempotent, and case-insensitively de-duped via
- *  cleanChips. Returns a new object; the input is never mutated. positive/allow
+ *  lists (AGEN-249 contract). roleType NARROWS: each role keyword is paired with
+ *  each seniority keyword as an AND-group ("role + level"), and with no role
+ *  keywords the seniority keywords stand alone (explore-role-level.mjs).
+ *  workSetup APPENDS allow-list entries. Idempotent, and case-insensitively
+ *  de-duped. A regional remote setup also needs remoteRegionPolicy
+ *  (explore-remote-region.mjs) written next to these lists. Returns a new object; the input is never mutated. positive/allow
  *  default to [] so a partial (e.g. a legacy persisted job) folds safely. */
 export function expandFiltersForScan(f) {
   const roleType = Array.isArray(f.roleType) ? f.roleType : [];
@@ -46,7 +51,7 @@ export function expandFiltersForScan(f) {
   const basePositive = Array.isArray(f.positive) ? f.positive : [];
   const baseAllow = Array.isArray(f.allow) ? f.allow : [];
   const positive = roleType.length
-    ? cleanChips([...basePositive, ...roleType.flatMap((r) => ROLE_TYPE_KEYWORDS[r] ?? [r])])
+    ? foldRoleLevels(cleanChips(basePositive), roleType.flatMap((r) => ROLE_TYPE_KEYWORDS[r] ?? [r]))
     : f.positive;
   const allow = workSetup.length
     ? cleanChips([...baseAllow, ...workSetup.flatMap((w) => WORK_SETUP_ALLOW[w] ?? [])])

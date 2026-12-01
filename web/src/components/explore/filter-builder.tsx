@@ -19,6 +19,7 @@ import {
 import { commitsOnPaste, commitsOnType, splitChipText } from "@/lib/chip-text.mjs";
 
 import { flushDraftsIntoFilters } from "@/lib/draft-flush.mjs";
+import { toggleWorkSetupValue } from "@/lib/explore-remote-region.mjs";
 import { CHINA_PRESET, CHINA_SOURCES, EMPLOYER_LABEL } from "@/lib/employer-preset.mjs";
 import type { EmployerSource } from "@/lib/explore";
 import { CITY_SUGGESTIONS } from "@/data/cities.mjs";
@@ -210,7 +211,7 @@ export function FilterBuilder({
   };
   const toggleWorkSetup = (w: WorkSetup) => {
     const cur = filters.workSetup ?? [];
-    const next = cur.includes(w) ? cur.filter((x) => x !== w) : [...cur, w];
+    const next = toggleWorkSetupValue(cur, w);
     set({ workSetup: next.length ? next : undefined });
   };
 
@@ -313,6 +314,8 @@ export function FilterBuilder({
             </div>
             <p className="mt-1.5 text-xs text-muted">
               Remote (anywhere) also surfaces worldwide / remote-anywhere postings, not only the ones tagged “Remote”.
+              A regional remote keeps remote roles that name a country in that region, or a label that covers it. A posting
+              that says only “Remote” is left out.
             </p>
           </div>
         </div>
