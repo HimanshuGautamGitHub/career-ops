@@ -175,9 +175,9 @@ test("formatRunRoles carries score, reason and match flag; countRunMatches count
 });
 
 test("withCliSearchPath appends install dirs after the existing PATH without duplicates", () => {
-  const result = withCliSearchPath("/usr/bin:/opt/homebrew/bin", { home: "/Users/x", nodeDir: "/opt/node/bin" });
-  assert.deepEqual(result.split(":"), ["/usr/bin", "/opt/homebrew/bin", "/opt/node/bin", "/usr/local/bin", "/Users/x/.local/bin", "/Users/x/.npm-global/bin"]);
-  assert.equal(withCliSearchPath("", { home: "/Users/x", nodeDir: "/n" }).split(":")[0], "/n");
+  const result = withCliSearchPath("/usr/bin:/opt/homebrew/bin", { home: "/home/x", nodeDir: "/opt/node/bin" });
+  assert.deepEqual(result.split(":"), ["/usr/bin", "/opt/homebrew/bin", "/opt/node/bin", "/usr/local/bin", "/home/x/.local/bin", "/home/x/.npm-global/bin"]);
+  assert.equal(withCliSearchPath("", { home: "/home/x", nodeDir: "/n" }).split(":")[0], "/n");
 });
 
 test("scheduled full scans ask for a shuffled company sample; portal scans do not", () => {
