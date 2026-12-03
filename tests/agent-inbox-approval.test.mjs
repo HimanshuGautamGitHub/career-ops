@@ -55,6 +55,10 @@ function cli(dir, args) {
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 
+// Exited on its own with a failure code: a child killed by a signal has status
+// null, which must not pass as "failed as expected".
+const exitedNonZero = (r) => typeof r.code === 'number' && r.code !== 0;
+
 function ledgerRows(dir) {
   const p = join(dir, 'approval-log.tsv');
   if (!existsSync(p)) return [];
@@ -255,7 +259,7 @@ test('disposition --expect: a mismatched substring aborts loudly, writing no tic
     cli(dir, ['enqueue', '--category', 'resume', '--ref', 'output/cv.pdf', 'Globex — Staff MLE']);
     const before = ledgerRows(dir).length;
     const r = cli(dir, ['approve', '1', '--expect', 'Acme']);
-    assert.notEqual(r.code, 0, 'approve with a mismatched --expect must fail');
+    assert.ok(exitedNonZero(r), 'approve with a mismatched --expect must fail');
     assert.ok(/expect/i.test(r.err), r.err);
     // Nothing written: item still pending, no new ledger row.
     assert.ok(inboxLines(dir)[0].includes('[ ]'), inboxLines(dir)[0]);
@@ -284,7 +288,7 @@ test('disposition --expect: a bare --expect (no value) is a usage error, never a
   try {
     cli(dir, ['enqueue', '--category', 'resume', '--ref', 'output/cv.pdf', 'Globex — CV']);
     const r = cli(dir, ['approve', '1', '--expect']);
-    assert.notEqual(r.code, 0, 'a bare --expect must fail, not silently pass');
+    assert.ok(exitedNonZero(r), 'a bare --expect must fail, not silently pass');
     assert.ok(inboxLines(dir)[0].includes('[ ]'), inboxLines(dir)[0]);
     assert.equal(ledgerRows(dir).length, 1); // only the queued row
   } finally {
@@ -300,7 +304,7 @@ test('batch-approve honors --expect against every picked item', () => {
     const before = ledgerRows(dir).length;
     // 'Acme' is in item 1 but not item 2 — the batch must abort whole.
     const r = cli(dir, ['batch-approve', '1', '2', '--expect', 'Acme']);
-    assert.notEqual(r.code, 0, 'batch-approve with an --expect that misses one item must fail');
+    assert.ok(exitedNonZero(r), 'batch-approve with an --expect that misses one item must fail');
     assert.ok(inboxLines(dir)[0].includes('[ ]'), inboxLines(dir)[0]);
     assert.ok(inboxLines(dir)[1].includes('[ ]'), inboxLines(dir)[1]);
     assert.equal(ledgerRows(dir).length, before);
@@ -316,7 +320,7 @@ test('batch-approve refuses when a SUBMIT item is present and writes nothing', (
     cli(dir, ['enqueue', '--category', 'submit', '--ref', '042', '--sink', 'form-submit', 'Acme — MLE']);
     const before = ledgerRows(dir).length;
     const r = cli(dir, ['batch-approve', '1', '2']);
-    assert.notEqual(r.code, 0);
+    assert.ok(exitedNonZero(r));
     assert.ok(/SUBMIT/i.test(r.err), r.err);
     // No approving rows appended, both items still pending.
     assert.equal(ledgerRows(dir).length, before);

@@ -448,7 +448,7 @@ async function main() {
   if (headed) await headed.close();
   if (browser) await browser.close();
 
-  say(`\nResults: ${active} active  ${expired} expired  ${uncertain} uncertain  (${viaApi} via API, no browser)`);
+  if (!JSON_OUT) console.log(`\nResults: ${active} active  ${expired} expired  ${uncertain} uncertain  (${viaApi} via API, no browser)`);
   const quietBlocks = takeSuppressedBlockCount();
   if (quietBlocks) say(`(${quietBlocks} tracker/analytics requests skipped: their host had no usable address, e.g. a DNS ad-blocker; not counted against any posting)`);
 
