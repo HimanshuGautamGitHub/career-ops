@@ -91,6 +91,7 @@ import { getCareerOpsRoot, getProfilePath, hasProfileOverride } from './path-res
 import { checkLivenessViaApi } from './liveness-api.mjs';
 import { robotsAllows } from './robots-check.mjs';
 import { resolveExperienceFilter, applyExperienceFilter } from './jd-years.mjs';
+import { withRelocationRescue } from './location-relocation.mjs'; // fork-only
 import { normalizeEmploymentType, parseEmploymentTypeFilterConfig } from './providers/_employment-type.mjs';
 import { buildStaffingAgencyFilter, AGENCY_FLAG_NOTE } from './lib/staffing-agency-filter.mjs';
 
@@ -893,9 +894,9 @@ export function buildLocationFilter(locationFilter) {
   };
   // Detail readers may recheck this opt-in policy without repeating legacy
   // location tiers. Arbitrary caller-provided filters have no such capability.
-  return Object.assign(filter, {
+  return withRelocationRescue(Object.assign(filter, {
     workplacePolicyOnly: (location, url, title, offer) => workplacePolicy(location, title, offer).eligible,
-  });
+  }), locationFilter); // fork-only wrap
 }
 
 // ── Posting-age filter ──────────────────────────────────────────────
