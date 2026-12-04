@@ -21,6 +21,7 @@ import { createReportEnvelopeFilter } from "@/lib/report-envelope.mjs";
 import { persistEvaluation, evaluateRunOutcome, evaluationOutcomeEvent } from "@/lib/report-persist.mjs";
 import { buildPrompt, isShellSafeCompanyName } from "@/lib/run-prompts.mjs";
 import { isTruncatedJd, prefetchJd } from "@/lib/jd-prefetch.mjs";
+import { withBrowserRead } from "@/lib/jd-prefetch-browser.mjs"; // fork-only: adds a rendered-page read
 import { isLocalInput, isWorkerReadLocalCapture, readLocalJd } from "@/lib/jd-local.mjs";
 import { runCoreCli } from "@/lib/core-cli";
 import { parseCoverRequest } from "@/lib/cover-brief.mjs";
@@ -244,7 +245,7 @@ export async function POST(req: Request) {
     // board that renders its JD from script data looks like an empty shell to the
     // worker and the run ends as "Needs review" on a live posting. null (plain
     // boards, any miss) leaves the worker on its WebFetch path.
-    const prefetch = kind === "evaluate" && !localJd ? await prefetchJd(input, runCoreCli, req.signal) : null;
+    const prefetch = kind === "evaluate" && !localJd ? await withBrowserRead(prefetchJd)(input, runCoreCli, req.signal) : null;
     // The caller went away while the JD was being read: do not start a worker for nobody.
     if (req.signal.aborted) {
       if (writeToken !== null) releaseTrackerWrite(writeToken);
