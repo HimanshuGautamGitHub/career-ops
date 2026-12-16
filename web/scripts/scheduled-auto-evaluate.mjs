@@ -15,7 +15,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import * as yaml from "js-yaml";
+import { loadYaml } from "../../lib/yaml-document.mjs";
 import { getProfilePath } from "../src/lib/core/profile-path.mjs";
 
 /** Roles at or above this score count as a match. Same line AGENTS.md draws
@@ -139,7 +139,7 @@ export function evaluationSummary(roles) {
 function readCandidateBrief(root) {
   let profile = null;
   try {
-    profile = yaml.load(fs.readFileSync(getProfilePath(root), "utf8"));
+    profile = loadYaml(fs.readFileSync(getProfilePath(root), "utf8"));
   } catch {
     // No readable profile: the CV alone still describes the candidate.
   }

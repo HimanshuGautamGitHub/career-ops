@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import * as yaml from "js-yaml";
+import { loadYaml } from "@/lib/core/yaml-document.mjs";
 import { careerOpsRoot, portalsConfigPath } from "@/lib/career-ops";
 import { DEFAULT_FILTERS, WORK_SETUPS, cleanChips, expandFiltersForScan, type ExploreFilters, type WorkSetup } from "@/lib/explore";
 import { profileTargetKeywords } from "@/lib/profile-keywords.mjs";
@@ -47,7 +47,7 @@ export function writeTempPortals(f: FilterLists & Partial<Pick<ExploreFilters, "
   // Keep it in ad-hoc scans too; malformed config must not disable the guard.
   let policy: Record<string, unknown> | undefined;
   try {
-    const parsed = yaml.load(fs.readFileSync(portalsConfigPath(), "utf8"));
+    const parsed = loadYaml(fs.readFileSync(portalsConfigPath(), "utf8"));
     policy = workplacePolicyConfig(parsed);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
@@ -65,9 +65,9 @@ export function cleanupTempPortals(file: string): void {
   }
 }
 
-function loadYaml(file: string): Record<string, unknown> | null {
+function readYamlMapping(file: string): Record<string, unknown> | null {
   try {
-    const doc = yaml.load(fs.readFileSync(file, "utf8"));
+    const doc = loadYaml(fs.readFileSync(file, "utf8"));
     return doc && typeof doc === "object" ? (doc as Record<string, unknown>) : null;
   } catch {
     return null;
@@ -84,7 +84,7 @@ export function seedExploreFilters(): { filters: ExploreFilters; seededFrom: str
   const filters: ExploreFilters = { ...DEFAULT_FILTERS, ats: [...DEFAULT_FILTERS.ats] };
   const seededFrom: string[] = [];
 
-  const portals = loadYaml(portalsConfigPath());
+  const portals = readYamlMapping(portalsConfigPath());
   if (portals) {
     const tf = (portals.title_filter ?? {}) as Record<string, unknown>;
     const lf = (portals.location_filter ?? {}) as Record<string, unknown>;
@@ -97,7 +97,7 @@ export function seedExploreFilters(): { filters: ExploreFilters; seededFrom: str
     if (filters.positive.length || filters.allow.length || filters.block.length || filters.blockHard.length) seededFrom.push("portals.yml");
   }
 
-  const profile = loadYaml(getProfilePath(careerOpsRoot()));
+  const profile = readYamlMapping(getProfilePath(careerOpsRoot()));
 
   if (filters.positive.length === 0) {
     // Shape-reading lives in profile-keywords.mjs, mirroring the core's

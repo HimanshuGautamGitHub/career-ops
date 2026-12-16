@@ -24,6 +24,37 @@ import { MIN_PREFETCH_JD_CHARS, postingUrlFrom } from "./jd-prefetch.mjs";
  * @typedef {(input: unknown, run: RunScript, signal?: AbortSignal) => Promise<Prefetch>} PrefetchFn
  */
 
+// A prose line or full bullet is at least this long and has punctuation or a few
+// lowercase words. Length alone is not enough: a board can join a whole group of
+// menu labels ("Banking Corporate Banking Private Equity") into one line.
+const PROSE_LINE_CHARS = 40;
+const MIN_LOWERCASE_WORDS = 3;
+const PUNCTUATION_RE = /[.,;:!?。，、；：！？]/;
+const LOWERCASE_WORD_RE = /(?<![\p{L}\p{N}])\p{Ll}+/gu;
+// Below this share of prose the text is a list of links, not a posting.
+const MIN_PROSE_SHARE = 0.2;
+
+/** @param {string} line @returns {boolean} */
+function isProseLine(line) {
+  if (line.length < PROSE_LINE_CHARS) return false;
+  return PUNCTUATION_RE.test(line) || (line.match(LOWERCASE_WORD_RE)?.length ?? 0) >= MIN_LOWERCASE_WORDS;
+}
+
+/**
+ * Is this text a site's menu and not a posting? prefetchJd accepts a page's
+ * visible text, and a script-rendered board (iimjobs) serves only its category
+ * menu there, which is long enough to pass for a JD and would be scored as one.
+ *
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function isMenuText(text) {
+  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  const total = lines.reduce((sum, line) => sum + line.length, 0);
+  const prose = lines.filter(isProseLine).reduce((sum, line) => sum + line.length, 0);
+  return total > 0 && prose / total < MIN_PROSE_SHARE;
+}
+
 /**
  * Wrap a prefetch so a plain miss is retried by rendering the page.
  *
@@ -32,7 +63,8 @@ import { MIN_PREFETCH_JD_CHARS, postingUrlFrom } from "./jd-prefetch.mjs";
  */
 export function withBrowserRead(prefetch) {
   return async (input, run, signal) => {
-    const first = await prefetch(input, run, signal);
+    const read = await prefetch(input, run, signal);
+    const first = typeof read?.text === "string" && isMenuText(read.text) ? { ...read, text: null } : read;
     // Anything but a miss object goes back untouched.
     if (!first || first.text !== null || first.closedEvidence !== null) return first;
     const url = postingUrlFrom(input);
