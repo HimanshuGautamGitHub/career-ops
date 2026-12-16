@@ -6,8 +6,10 @@
  *
  *   node fetch-jd-browser.mjs <url>
  *
- * JD text on stdout and exit 0 when the rendered page is a posting. Exit 1
- * with empty stdout otherwise: a miss, never a guessed JD.
+ * JD text on stdout and exit 0 when the rendered page is a posting. Exit 3 with
+ * `CLOSED_POSTING <evidence>` on stdout when the rendered page says the posting
+ * is closed (the same contract as fetch-jd.mjs). Exit 1 with empty stdout
+ * otherwise: a miss, never a guessed JD.
  *
  * Why this exists next to browser-extract.mjs, which already renders pages:
  *   - the web app's evaluate worker reads the web through WebFetch only, so a
@@ -42,6 +44,34 @@ const SETTLE_POLL_MS = 1_000;
 const SETTLE_MAX_POLLS = 8;
 const CLOSE_GRACE_MS = 2_000;
 const NEVER_OPENED_HOST_RE = /(^|\.)linkedin\.com$/i;
+// liveness-core verdicts that say the posting itself is gone; its weaker
+// verdicts stay a plain miss. Same set as browser-extract.mjs uses.
+const CLOSED_POSTING_CODES = new Set(['http_gone', 'expired_url', 'expired_body']);
+const CLOSURE_PHRASE_RE = /[^.\n]{0,60}(?:no longer|has been removed|was removed|has expired|has been filled|been closed|is closed)[^.\n]{0,60}/i;
+const EVIDENCE_MAX_CHARS = 180;
+
+/**
+ * Evidence that the rendered page reports the posting closed, or null. A
+ * closed posting must reach the caller as closed: handed over as a miss, the
+ * evaluate worker re-reads the page without script, sees a shell, and tells
+ * the user the posting is unreadable when it is gone.
+ *
+ * @param {string} requestedUrl
+ * @param {{ url: string, text: string, status: number, pageTitle?: string, bodyText?: string }} read
+ * @returns {string | null} one line, at most EVIDENCE_MAX_CHARS
+ */
+export function closedEvidence(requestedUrl, read) {
+  if (cloudflareInterstitial(read.pageTitle ?? '')) return null;
+  const pageText = `${read.text}\n${read.bodyText ?? ''}`;
+  const verdict = classifyLiveness({ status: read.status, requestedUrl, finalUrl: read.url, bodyText: pageText });
+  if (verdict.result !== 'expired' || !CLOSED_POSTING_CODES.has(verdict.code)) return null;
+  const phrase = CLOSURE_PHRASE_RE.exec(pageText)?.[0].replace(/\s+/g, ' ').trim();
+  const moved = leftPosting(requestedUrl, read.url) ? ' The link now leads to a different page.' : '';
+  const evidence = phrase
+    ? `the posting page says: "${phrase}".${moved}`
+    : `the posting page reports it closed (${verdict.code}${read.status >= 400 ? `, HTTP ${read.status}` : ''}).${moved}`;
+  return evidence.slice(0, EVIDENCE_MAX_CHARS);
+}
 
 /** @param {unknown} url @returns {boolean} whether this script may open the page. */
 export function browserReadAllowed(url) {
@@ -61,9 +91,8 @@ export function browserReadAllowed(url) {
  * The JD text to hand over, or null when the rendered page is not a posting.
  *
  * @param {string} requestedUrl
- * A page that says the posting is closed is a miss too. A full JD that happens
- * to quote such a phrase is then missed as well, which is the safe direction:
- * the evaluate worker reads that page itself and decides.
+ * A page that says the posting is closed is never usable; closedEvidence()
+ * says whether it is reported as closed.
  *
  * @param {{ url: string, title: string, text: string, status: number, pageTitle?: string, bodyText?: string }} read
  * @returns {string | null}
@@ -113,7 +142,10 @@ async function readSettled(page) {
   return last;
 }
 
-/** @param {string} url @returns {Promise<string | null>} the JD text, or null on a miss. */
+/**
+ * @param {string} url
+ * @returns {Promise<{ text: string } | { closed: string } | null>} the JD, closure evidence, or null on a miss.
+ */
 async function readPosting(url) {
   const { chromium } = await import('./lib/hardened-chromium.mjs');
   const browser = await chromium.launch(browserLaunchOptions({ headless: true }));
@@ -128,7 +160,11 @@ async function readPosting(url) {
     const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: NAVIGATION_TIMEOUT_MS });
     const read = await readSettled(page);
     if (!read || !browserReadAllowed(page.url())) return null;
-    return usableRead(url, { ...read, status: response?.status() ?? 0 });
+    const judged = { ...read, status: response?.status() ?? 0 };
+    const closed = closedEvidence(url, judged);
+    if (closed) return { closed };
+    const text = usableRead(url, judged);
+    return text === null ? null : { text };
   } finally {
     // Bounded: a browser that will not close must not hold the answer back.
     await Promise.race([
@@ -155,15 +191,17 @@ Options:
     return 1;
   }
   if (!browserReadAllowed(url)) return 1;
-  let text = null;
+  let result = null;
   try {
-    text = await readPosting(url);
+    result = await readPosting(url);
   } catch {
     return 1; // no browser, navigation error, timeout: all a plain miss
   }
-  if (text === null) return 1;
-  await new Promise((resolve) => { process.stdout.write(text, () => resolve(undefined)); });
-  return 0;
+  if (result === null) return 1;
+  const closed = 'closed' in result;
+  const out = closed ? `CLOSED_POSTING ${result.closed}` : result.text;
+  await new Promise((resolve) => { process.stdout.write(out, () => resolve(undefined)); });
+  return closed ? 3 : 0;
 }
 
 if (isMainModule(import.meta.url)) {
