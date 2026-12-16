@@ -76,6 +76,13 @@ test("a posting written as bullets under a menu is still a posting", () => {
   assert.equal(isMenuText(MENU), true);
 });
 
+test("passes on closure evidence from the rendered page", async () => {
+  const { run } = runner({ "fetch-jd-browser": { code: 3, stdout: 'CLOSED_POSTING the posting page says: "no longer accepting applications".' } });
+  assert.deepEqual(await prefetchJdWithBrowser(URL_IN, run), { text: null, closedEvidence: 'the posting page says: "no longer accepting applications".' });
+  const malformed = runner({ "fetch-jd-browser": { code: 3, stdout: "something else" } });
+  assert.deepEqual(await prefetchJdWithBrowser(URL_IN, malformed.run), { text: null, closedEvidence: null });
+});
+
 test("stays a miss when the browser read fails, times out or returns a stub", async () => {
   for (const answer of [
     miss,

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MIN_BROWSER_JD_CHARS, TEXT_CAP, browserReadAllowed, usableRead } from '../fetch-jd-browser.mjs';
+import { MIN_BROWSER_JD_CHARS, TEXT_CAP, browserReadAllowed, closedEvidence, usableRead } from '../fetch-jd-browser.mjs';
 
 const URL_IN = 'https://jobs.example.com/j/director-people-1724678';
 const BODY = 'Lead the people strategy for the India capability centre. '.repeat(20);
@@ -29,6 +29,24 @@ test('refuses an error status, a bot challenge and a page that left the posting'
 test('refuses a page that says the posting is closed', () => {
   assert.equal(usableRead(URL_IN, read({ bodyText: 'Sorry, this job was removed. Browse similar jobs.' })), null);
   assert.equal(usableRead(URL_IN, read({ text: `This job is no longer available.\n${BODY}` })), null);
+});
+
+test('reports a closed posting as closed, with the page\'s own words', () => {
+  const closed = closedEvidence(URL_IN, read({ text: `This job is no longer accepting applications.\n${BODY}` }));
+  assert.match(closed, /no longer accepting applications/);
+  assert.ok(closed.length <= 180 && !closed.includes('\n'));
+  assert.match(closedEvidence(URL_IN, read({ status: 404, text: 'Not found', title: '' })), /closed|404/);
+});
+
+test('says so when the link now leads somewhere else', () => {
+  const moved = closedEvidence(URL_IN, read({ url: 'https://jobs.example.com/j/another-role-9999999', text: `This job is no longer accepting applications.\n${BODY}` }));
+  assert.match(moved, /different page/);
+});
+
+test('a live posting, a bot challenge and a plain shell are not reported closed', () => {
+  assert.equal(closedEvidence(URL_IN, read()), null);
+  assert.equal(closedEvidence(URL_IN, read({ status: 403, pageTitle: 'Just a moment...', text: 'Checking your browser' })), null);
+  assert.equal(closedEvidence(URL_IN, read({ title: '', text: 'Loading chat...' })), null);
 });
 
 test('refuses a posting too long to hand over whole', () => {

@@ -9,8 +9,9 @@
  * live posting. fetch-jd-browser.mjs renders the page instead.
  *
  * Only a plain miss is retried. Text or closure evidence from fetch-jd is
- * returned as it is, and a failed browser read is the same miss as before, so
- * the worker still falls back to WebFetch.
+ * returned as it is. The rendered page can itself report the posting closed,
+ * which is passed on as closure evidence. Any other failed browser read is the
+ * same miss as before, so the worker still falls back to WebFetch.
  *
  * Kept out of jd-prefetch.mjs on purpose (fork-sync): api/run/route.ts wraps
  * its prefetchJd call in withBrowserRead, and nothing else changes.
@@ -71,8 +72,14 @@ export function withBrowserRead(prefetch) {
     if (!url || signal?.aborted) return first;
     try {
       const result = await run("fetch-jd-browser", [url], { signal });
-      if (result.timedOut || result.spawnFailed || result.code !== 0) return first;
+      if (result.timedOut || result.spawnFailed) return first;
       const out = String(result.stdout ?? "").trim();
+      // Exit 3: the rendered page says the posting is closed (fetch-jd's contract).
+      if (result.code === 3) {
+        const closed = /^CLOSED_POSTING ([\s\S]{1,200})$/.exec(out);
+        return closed ? { text: null, closedEvidence: closed[1] } : first;
+      }
+      if (result.code !== 0) return first;
       return out.length >= MIN_PREFETCH_JD_CHARS ? { text: out, closedEvidence: null } : first;
     } catch {
       return first;
