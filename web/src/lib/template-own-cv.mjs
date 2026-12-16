@@ -10,7 +10,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import * as yaml from "js-yaml";
+import { loadYaml } from "./core/yaml-document.mjs";
 import { getProfilePath } from "./core/profile-path.mjs";
 
 /** @typedef {{ company: string, role: string, location?: string, dates?: string, bullets: string[] }} ExperienceEntry */
@@ -300,7 +300,7 @@ export function readOwnCvPayload(dataRoot) {
   }
   let profile = null;
   try {
-    profile = yaml.load(fs.readFileSync(getProfilePath(dataRoot), "utf8"));
+    profile = loadYaml(fs.readFileSync(getProfilePath(dataRoot), "utf8"));
   } catch {
     // The cv.md header still carries the contact details.
   }
