@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Send, X, Loader2, Settings, RotateCcw, ArrowUpRight, Sparkles, Maximize2, Minimize2, ChevronDown, Check, Trash2 } from "lucide-react";
 import { CoMark } from "@/components/co-mark";
 import { useJobs } from "@/components/jobs/job-store";
+import { jobAssistantContext, stoppedRunSuggestions } from "@/lib/job-assistant-context.mjs"; // fork-only: the run on screen
 import { usePipeline } from "@/components/pipeline/pipeline-provider";
 import { useApply } from "@/components/apply/apply-provider";
 import { useExplore } from "@/components/explore/explore-provider";
@@ -790,7 +791,7 @@ export function AssistantConsole() {
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, cliId, history, pageContext: describePage(pathname) + pipelineContext() + applyContext() }),
+        body: JSON.stringify({ message: text, cliId, history, pageContext: describePage(pathname) + jobAssistantContext(pathname, jobsRef.current) + pipelineContext() + applyContext() }),
       });
       if (!res.ok || !res.body) {
         failed = true;
@@ -890,6 +891,8 @@ export function AssistantConsole() {
   // ── proactive suggestion chips (onboarding + offer-driven next steps) ──
   const suggestions = useMemo(() => {
     const chips: { label: string; send: string }[] = [];
+    const stoppedRun = stoppedRunSuggestions(pathname, jobs); // fork-only
+    if (stoppedRun.length) return stoppedRun.map((chip) => ({ label: t(chip.label), send: chip.send }));
     const rep = pathname.match(/^\/pipeline\/(.+)$/);
     if (rep) {
       chips.push({ label: t("Why this score?"), send: "Walk me through why this offer scored the way it did — strengths and red flags." });
@@ -915,7 +918,7 @@ export function AssistantConsole() {
     if (strong) chips.push({ label: t("Strong matches to act on"), send: "Show me my strongest matches (4.5+) I haven't applied to yet, and tell me which to prioritise." });
     chips.push({ label: t("What should I do today?"), send: "Look at my pipeline and tell me the 3 highest-leverage things I should do today." });
     return chips.slice(0, 4);
-  }, [pathname, pipeline.inbox, pipeline.applications, t]);
+  }, [pathname, pipeline.inbox, pipeline.applications, t, jobs]);
 
   return (
     <>
