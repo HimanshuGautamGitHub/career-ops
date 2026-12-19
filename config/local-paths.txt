@@ -18,3 +18,4 @@ gap-plan.mjs
 # module + two root CLIs; nothing upstream ships these names.
 outreach/
 outreach-scan.mjs
+authorized-session.mjs
