@@ -11,13 +11,14 @@ import { readFileSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as yaml from 'js-yaml';
+import { loadYaml as parseYaml } from './lib/yaml-document.mjs';
 import { getDataRoot, getProfilePath, resolveTrackerPath } from './path-resolver.mjs';
 import { parseContacts } from './contacts.mjs';
 import { readLeads } from './outreach/leads.mjs';
 import { buildTargeting } from './outreach/match.mjs';
 import { parsePostedLead, trackerLeads } from './outreach/sources.mjs';
 import { processLeads, DEFAULT_THRESHOLD } from './outreach/run.mjs';
+import { LINKEDIN_LIMIT } from './outreach/draft.mjs';
 
 const CODE_ROOT = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_TRACKER_MIN = 4.0;
@@ -52,6 +53,13 @@ function parseArgs(argv) {
   const positional = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    // `--flag=value` as ONE token: how the web app passes untrusted values, so
+    // a value can never be read as a flag of its own (see enqueue below).
+    const eq = a.startsWith('--') ? a.indexOf('=') : -1;
+    if (eq > 2 && VALUE_FLAGS.has(a.slice(0, eq))) {
+      flags[a.slice(0, eq)] = a.slice(eq + 1);
+      continue;
+    }
     if (VALUE_FLAGS.has(a)) {
       if (i + 1 >= argv.length) throw new UsageError(`${a} needs a value`);
       flags[a] = argv[++i];
@@ -64,7 +72,7 @@ function parseArgs(argv) {
 
 function loadYaml(file) {
   if (!existsSync(file)) return null;
-  return yaml.load(readFileSync(file, 'utf-8')) || null;
+  return parseYaml(readFileSync(file, 'utf-8')) || null;
 }
 
 function context() {
@@ -134,11 +142,28 @@ function storeLeads() {
   return leads;
 }
 
+/** 200 free / 300 Premium, from config/outreach.yml `linkedin_premium` (strictly true). */
+function noteLimit() {
+  try {
+    const config = loadYaml(join(getDataRoot(), 'config', 'outreach.yml')) || {};
+    return config.linkedin_premium === true ? LINKEDIN_LIMIT.premium : LINKEDIN_LIMIT.free;
+  } catch (err) {
+    console.error(`warning: config/outreach.yml unreadable (${err instanceof Error ? err.message : String(err)}); using the ${LINKEDIN_LIMIT.free}-character limit`);
+    return LINKEDIN_LIMIT.free;
+  }
+}
+
 function cmdList(flags) {
   const min = flags['--min-score'] != null ? Number(flags['--min-score']) : -Infinity;
   if (Number.isNaN(min)) throw new UsageError('--min-score needs a number');
   const rows = storeLeads().filter((l) => l.score >= min).sort((a, b) => b.score - a.score);
-  if (flags['--json']) { console.log(JSON.stringify(rows, null, 2)); return 0; }
+  if (flags['--json']) {
+    // Additive: each row carries the note limit the draft was written for, so a
+    // UI can count characters without re-reading config/outreach.yml itself.
+    const charLimit = noteLimit();
+    console.log(JSON.stringify(rows.map((r) => ({ ...r, charLimit })), null, 2));
+    return 0;
+  }
   if (!rows.length) { console.log('No leads yet. Add one: node outreach-scan.mjs add --from-file post.txt'); return 0; }
   for (const r of rows) console.log(`${r.id}  ${Number(r.score).toFixed(1)}/5  ${String(r.action).padEnd(7)} ${r.company}: ${r.kind === 'person' ? r.name : r.title}`);
   return 0;
