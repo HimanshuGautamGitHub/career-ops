@@ -12,3 +12,9 @@
 # §4.1). A pure analysis CLI kept at root and declared here so the updater
 # protects it and never collides with a future upstream gap-plan.mjs.
 gap-plan.mjs
+
+# Decision-maker outreach + opt-in board sessions (design
+# docs/designs/LINKEDIN_OUTREACH_AND_AUTHORIZED_APPLY.md §11). Fork-owned
+# module + two root CLIs; nothing upstream ships these names.
+outreach/
+outreach-scan.mjs
