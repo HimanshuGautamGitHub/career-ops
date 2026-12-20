@@ -17,6 +17,7 @@ import { CAPS } from "../worker-capabilities.mjs";
 import { assertSafeApplyUrl, installApplyEgressGuard, isUnsafeApplyUrlError, isBlockedNavigation, UnsafeApplyUrlError } from "./url-guard.mjs";
 import { unsupportedAtsMessage, unsupportedInAppAts } from "./unsupported-ats.mjs";
 import { readHandoffHosts } from "./handoff-hosts.mjs";
+import { authorizedContextOptions } from "../board-sessions/apply-context.mjs";
 
 type ApplyLaunch = { headless?: boolean; channel?: string; args?: string[] };
 
@@ -260,7 +261,9 @@ export async function openSession(url: string, cliId?: string, forceAgent?: bool
   prune();
   if (globalThis.__coIdleTimer) clearTimeout(globalThis.__coIdleTimer); // someone's active
   const browser = await headedBrowser();
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  // A board the candidate connected from the dashboard (LinkedIn, Indeed,
+  // Naukri) opens signed in; any other URL gets {} and opens as before.
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...(await authorizedContextOptions(url)) });
   await installApplyEgressGuard(context);
   context.setDefaultTimeout(8000); // no single action hangs the whole open/fill
   const page = await context.newPage();
